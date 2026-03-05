@@ -1,0 +1,57 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isNotBanned() {
+      return isAuthenticated() &&
+        !firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.banned;
+    }
+
+    function isValidImage() {
+      return request.resource.contentType.matches('image/.*') &&
+             request.resource.size <= 5 * 1024 * 1024; // 5MB max
+    }
+
+    // User avatars
+    match /avatars/{userId}/{fileName} {
+      allow read: if true;
+      allow write: if isAuthenticated() &&
+                      request.auth.uid == userId &&
+                      isValidImage();
+      allow delete: if isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Listing images
+    match /listings/{listingId}/{fileName} {
+      allow read: if true;
+      allow write: if isNotBanned() && isValidImage();
+      allow delete: if isAuthenticated();
+    }
+
+    // Event images
+    match /events/{eventId}/{fileName} {
+      allow read: if true;
+      allow write: if isNotBanned() && isValidImage();
+      allow delete: if isAuthenticated();
+    }
+
+    // Project images
+    match /projects/{projectId}/{fileName} {
+      allow read: if true;
+      allow write: if isNotBanned() && isValidImage();
+      allow delete: if isAuthenticated();
+    }
+
+    // Forum post images
+    match /forum/{postId}/{fileName} {
+      allow read: if true;
+      allow write: if isNotBanned() && isValidImage();
+      allow delete: if isAuthenticated();
+    }
+  }
+}
